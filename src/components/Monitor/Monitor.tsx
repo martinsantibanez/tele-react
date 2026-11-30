@@ -1,9 +1,7 @@
 'use client';
 import {
-  LayoutGrid,
   Maximize2,
   Minimize2,
-  PanelsTopLeft,
   Pencil,
   Plus,
   Volume2,
@@ -28,6 +26,7 @@ import {
   MOBILE_SOURCE_COUNT
 } from '../../hooks/defaultScreen';
 import { useDisplayConfig } from '../../hooks/useDisplayConfig';
+import { useGridView } from '../../hooks/useGridView';
 import { useIsTv } from '../../hooks/useIsTv';
 import {
   neighbourScreen,
@@ -220,20 +219,15 @@ export const Monitor = () => {
     drawnTiles.length
   ]);
 
-  // Between the grid and fullscreen sits the focus wall: the selected tile
-  // enlarged, the others still playing as previews around it (see
-  // `focusWallRects`). Picking a tile takes the grid there; the selected tile
-  // is always the enlarged one, so picking another brings it in. Laid out for
-  // a 16:9 monitor, so not on a phone, and for the walls of tiles.
-  //
-  // Kept as the saved screen it was turned on for: another one is other
-  // channels, and opens on its grid.
-  const [focusedScreen, setFocusedScreen] = useState<number>();
-  const setIsFocused = (focused: boolean) =>
-    setFocusedScreen(focused ? activeScreenIndex : undefined);
+  // Walls of tiles show as the focus wall: the selected tile enlarged, the
+  // others still playing as previews around it (see `focusWallRects`), so
+  // picking another tile brings it in. Laid out for a 16:9 monitor, so not on
+  // a phone. The plain grid is a setting in Distribución, not a level to step
+  // through.
+  const [gridView] = useGridView();
   const canFocus =
     !isMobile && (isGrid || isLiveMode) && drawnTiles.length >= FOCUS_MIN_TILES;
-  const focusActive = focusedScreen === activeScreenIndex && canFocus;
+  const focusActive = canFocus && !gridView;
 
   const monitorRatio = useMemo(() => {
     if (!isMobile || !isGrid) return 16 / 9;
@@ -362,19 +356,6 @@ export const Monitor = () => {
     setIsEditing(false);
     setIsFullscreen(true);
   };
-  /**
-   * G and the deck: flips between the focus wall and fullscreen, starting from the grid
-   * on the focus wall. It never goes back to the grid — that is Back's job.
-   * Where there is no focus wall it is fullscreen on and off.
-   */
-  const toggleShowcase = () => {
-    if (isFullscreen) {
-      if (canFocus) setIsFocused(true);
-      leaveFullscreen();
-    } else if (canFocus && !focusActive) setIsFocused(true);
-    else toggleFullscreen();
-  };
-
   const togglePicker = () => {
     if (!isEditing && !pickerBesideFullscreen) setIsFullscreen(false);
     toggleEditting();
@@ -434,13 +415,11 @@ export const Monitor = () => {
 
   /**
    * A tile picked out on purpose — clicked, its number pressed, its key on
-   * the deck — rather than walked onto with the arrows: off the grid, it is
-   * also enlarged. With the picker open a pick is only which tile to edit, and
-   * the wall stays as it is.
+   * the deck. On the focus wall the selected tile is the enlarged one, so
+   * this brings it in.
    */
   const pickScreen = (idx: number) => {
-    if (!selectScreen(idx)) return;
-    if (canFocus && !isEditing && !isFullscreen) setIsFocused(true);
+    selectScreen(idx);
   };
 
   const selectScreenRef = useRef(pickScreen);
@@ -610,11 +589,7 @@ export const Monitor = () => {
       // Halfway through a swap, OK finishes it wherever it is pressed.
       if (swapSourceIdx !== undefined) swapStep();
       else if (isEditing) setIsEditing(false);
-      else if (!isFullscreen && hasGridLevel) {
-        // A level at a time: the grid to the focus wall, and on to fullscreen.
-        if (canFocus && !focusActive) setIsFocused(true);
-        else toggleFullscreen();
-      }
+      else if (!isFullscreen && hasGridLevel) toggleFullscreen();
     },
     onLongPress: swapStep
   });
@@ -646,10 +621,7 @@ export const Monitor = () => {
       revealSource
     ]
   );
-  useHotkeys('g', () => toggleShowcase(), [
-    canFocus,
-    focusActive,
-    activeScreenIndex,
+  useHotkeys('g', () => toggleFullscreen(), [
     isLiveMode,
     isFullscreen,
     isEditing,
@@ -670,10 +642,6 @@ export const Monitor = () => {
         setSwapSourceIdx(undefined);
         return;
       }
-      if (focusActive && !isEditing) {
-        setIsFocused(false);
-        return;
-      }
       // From the grid Back opens the picker on the selected screen; from the
       // picker it closes it again. On the TV a second Back in quick
       // succession leaves the app, so this never traps the remote.
@@ -683,7 +651,6 @@ export const Monitor = () => {
     [
       isFullscreen,
       swapSourceIdx,
-      focusActive,
       isEditing,
       editingSourceIdx,
       selectedSources,
@@ -841,10 +808,9 @@ export const Monitor = () => {
         const idx = drawnTiles[command.index];
         if (idx === undefined) return;
         if (idx !== editingSourceIdx) return pickScreen(idx);
-        // Pressing the tile that is heard again flips it between the focus
-        // wall and fullscreen, as G does. The deck has no way back to the
-        // grid; Back on the keyboard or remote is for that.
-        if (hasGridLevel || isFullscreen) toggleShowcase();
+        // Pressing the tile that is heard again takes it fullscreen and
+        // back, as G does.
+        if (hasGridLevel || isFullscreen) toggleFullscreen();
       } else toggleMute();
     }
   });
@@ -951,25 +917,11 @@ export const Monitor = () => {
         label={
           isFullscreen
             ? 'Salir de pantalla completa (G)'
-            : canFocus && !focusActive
-              ? 'Pantalla completa'
-              : 'Pantalla completa (G)'
+            : 'Pantalla completa (G)'
         }
       >
         {isFullscreen ? <Minimize2 size={20} /> : <Maximize2 size={20} />}
       </FloatingButton>
-      {canFocus && !isFullscreen && (
-        <FloatingButton
-          onClick={() => setIsFocused(!focusActive)}
-          label={
-            focusActive
-              ? 'Volver a la grilla (Esc)'
-              : 'Destacar pantalla (Enter / G)'
-          }
-        >
-          {focusActive ? <LayoutGrid size={20} /> : <PanelsTopLeft size={20} />}
-        </FloatingButton>
-      )}
       {isEditing && canEditTiles && (
         <FloatingButton onClick={addTile} label="Agregar pantalla">
           <Plus size={20} />

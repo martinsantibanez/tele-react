@@ -6,10 +6,10 @@ const sections: { title: string; keys: [string, string][] }[] = [
     keys: [
       ['E', 'Abrir o cerrar el selector'],
       ['1 – 9', 'Destacar pantalla (⇧ para la 10 a la 18)'],
-      ['Enter', 'Destacar / pantalla completa / cerrar selector'],
+      ['Enter', 'Pantalla completa / cerrar selector'],
       ['Mantener Enter', 'Marcar para intercambiar'],
-      ['Esc', 'Volver a la grilla / abrir o cerrar el selector'],
-      ['G', 'Alternar destacada / pantalla completa'],
+      ['Esc', 'Salir de pantalla completa / abrir o cerrar el selector'],
+      ['G', 'Pantalla completa'],
       ['M', 'Silenciar']
     ]
   },
