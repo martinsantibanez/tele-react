@@ -13,7 +13,7 @@ export const nextLiveOnlyView = (view: LiveOnlyView): LiveOnlyView =>
   view === 'all' ? 'live' : view === 'live' ? 'hide' : 'all';
 
 function useValue() {
-  const [isEditing, setIsEditing] = useState(true);
+  const [isEditing, setIsEditing] = useState(false);
   const toggleEditting = () => setIsEditing(e => !e);
   const [editingSourceIdx, setEditingSourceIdx] = useState(0);
   const [swapSourceIdx, setSwapSourceIdx] = useState<number | undefined>();
