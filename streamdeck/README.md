@@ -58,5 +58,6 @@ With no Tele tab connected, a key press flashes an alert.
 The plugin serves `http://127.0.0.1:39741`. The page listens on `GET /events`
 (Server-Sent Events) and posts what it is showing to `POST /state`. Only the
 deployed origin and `localhost` are let in. Add more with `TELE_DECK_ORIGINS`
-(comma separated) in the plugin's environment. When several tabs are open, only
-one visible tab connects (see `src/hooks/useStreamDeck.ts`).
+(comma separated) in the plugin's environment. The tab keeps the deck in
+the background. When several tabs are open, only one connects: the one last
+looked at (see `useDeckHost` in `src/hooks/useStreamDeck.ts`).

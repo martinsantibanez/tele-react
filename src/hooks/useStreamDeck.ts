@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import useLocalStorageState from 'use-local-storage-state';
-import { useTabLock } from './useTabLock';
 
 /**
  * Remote control from a Stream Deck, through the plugin in `streamdeck/`.
@@ -20,8 +19,8 @@ const BRIDGE_URL = 'http://127.0.0.1:39741';
  * with `?streamdeck=1` in the address (and off with `?streamdeck=0`).
  */
 const ENABLED_KEY = '_streamdeck_';
-/** Only one tab answers the deck: the visible one that got there first. */
-const LOCK_KEY = '_streamdeck_tab_';
+/** Only one tab answers the deck (see `useDeckHost`). */
+const LOCK_NAME = 'tele-streamdeck-host';
 
 /**
  * What a key press asks for. A tile is pressed to be heard, and pressed again
@@ -72,15 +71,72 @@ function useStreamDeckEnabled() {
   return enabled;
 }
 
-function useDocumentVisible() {
-  const [visible, setVisible] = useState(true);
+/**
+ * Whether this tab is the one answering the deck: the one last looked at. It
+ * keeps the deck when it goes into the background, until another tab comes
+ * into view and takes it over; the tabs without it wait in line, so closing
+ * the one that has it hands the deck straight on.
+ *
+ * A Web Lock rather than `useTabLock`'s lease: the lease is kept alive by a
+ * timer, and timers in a background tab are throttled, down to once a minute
+ * after a while, which would let the lease lapse and the tabs fight over it.
+ * The browser holds a Web Lock for as long as the tab lives, and frees it
+ * when it goes.
+ */
+function useDeckHost(enabled: boolean) {
+  const [isHost, setIsHost] = useState(false);
   useEffect(() => {
-    const update = () => setVisible(document.visibilityState === 'visible');
-    update();
-    document.addEventListener('visibilitychange', update);
-    return () => document.removeEventListener('visibilitychange', update);
-  }, []);
-  return visible;
+    if (!enabled) return;
+    // Every browser has them on https and localhost, the only origins the
+    // plugin lets in.
+    const locks = navigator.locks;
+    let disposed = false;
+    /** Lets the lock go; set while this tab holds it. */
+    let release: (() => void) | undefined;
+    /** Calls off the wait; set while this tab is in line for it. */
+    let waiting: AbortController | undefined;
+
+    const hold = () => {
+      // Granted after the hook was done with it: let it straight go.
+      if (disposed) return;
+      setIsHost(true);
+      return new Promise<void>(resolve => (release = resolve));
+    };
+
+    const claim = (takeOver: boolean) => {
+      if (disposed || release) return;
+      waiting?.abort();
+      waiting = undefined;
+      const line = takeOver ? undefined : new AbortController();
+      waiting = line;
+      const request = line
+        ? locks.request(LOCK_NAME, { signal: line.signal }, hold)
+        : locks.request(LOCK_NAME, { steal: true }, hold);
+      request.catch(() => {
+        // Our own wait called off (on taking over, or on leaving).
+        if (line?.signal.aborted) return;
+        // Taken over by a tab that came into view: back in line.
+        release = undefined;
+        setIsHost(false);
+        claim(false);
+      });
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') claim(true);
+    };
+    claim(document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      waiting?.abort();
+      release?.();
+      release = undefined;
+      setIsHost(false);
+    };
+  }, [enabled]);
+  return isHost;
 }
 
 /**
@@ -99,9 +155,7 @@ export function useStreamDeck({
   measureTiles: () => (TileRect | undefined)[];
   layoutKey: string;
 }) {
-  const enabled = useStreamDeckEnabled();
-  const visible = useDocumentVisible();
-  const isHost = useTabLock(LOCK_KEY, enabled && visible);
+  const isHost = useDeckHost(useStreamDeckEnabled());
 
   // Read through refs: the connection outlives every render.
   const commandRef = useRef(onCommand);
