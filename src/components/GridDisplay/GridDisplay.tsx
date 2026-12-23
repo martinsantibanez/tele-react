@@ -23,11 +23,13 @@ import { MonitorSource, TileHandle } from '../Monitor/MonitorSource';
 import { focusWallRects } from '../Monitor/focusWall';
 import { useFocusTwoDeep } from '../../hooks/useFocusTwoDeep';
 import { parkedWallRects, rectStyle } from '../Monitor/parkedWall';
-import { WallClock } from '../Monitor/WallClock';
+import { clockColumns, isClock } from '../Monitor/screenSlots';
 import { SourceImage } from '../SourceImage';
 
 type Props = {
   sources: SourceNode[];
+  /** How many columns the grid around it has. */
+  columns: number;
   /** Picking a screen by clicking it, the way its number key would. */
   onSelect?: (idx: number) => void;
   onEdit?: (idx: number) => void;
@@ -125,6 +127,7 @@ function SortableTile({
 
 export function GridDisplay({
   sources,
+  columns,
   onSelect,
   onEdit,
   editingSourceIdx,
@@ -232,16 +235,24 @@ export function GridDisplay({
             return <div key={idOf(idx)} className="hidden" />;
           const rect = rects?.get(idx);
           const position = drawn.indexOf(idx);
+          const clock = isClock(node);
           return (
             <SortableTile
               key={idOf(idx)}
               id={idOf(idx)}
               idx={idx}
-              movable={!!onMove}
+              movable={!!onMove && !clock}
               // The pointer goes over other tiles on its way, and an iframe
               // would keep the moves to itself.
               className={`min-h-0 min-w-0 ${glide} ${dragging ? '[&_iframe]:pointer-events-none' : ''}`}
-              style={{ ...(rect ? rectStyle(rect) : {}), order: idx }}
+              style={{
+                ...(rect
+                  ? rectStyle(rect)
+                  : clock
+                    ? { gridColumn: clockColumns(drawn.length, columns) }
+                    : {}),
+                order: idx
+              }}
             >
               {handle => (
                 <MonitorSource
@@ -251,11 +262,13 @@ export function GridDisplay({
                   activeSignal={node.activeSignal}
                   onSelect={() => onSelect?.(idx)}
                   onChangeClick={() => (onEdit ? onEdit(idx) : undefined)}
+                  fixed={clock}
                   isBeingEdited={idx === editingSourceIdx}
                   isMarkedForSwap={idx === swapSourceIdx}
                   fullscreen={idx === fullscreenIdx}
                   covered={fullscreenIdx !== undefined && idx !== fullscreenIdx}
-                  onZapChange={onFullscreenSourceChange}
+                  // The clock is not a channel to zap from.
+                  onZapChange={clock ? undefined : onFullscreenSourceChange}
                   offAir={isOffAir?.(node)}
                   liveOnly={!!node.liveOnly}
                   // Offered on a channel that can go off air, and on any tile
@@ -266,7 +279,9 @@ export function GridDisplay({
                       ? () => onToggleLiveOnly(idx)
                       : undefined
                   }
-                  onRemove={onRemove ? () => onRemove(idx) : undefined}
+                  onRemove={
+                    onRemove && !clock ? () => onRemove(idx) : undefined
+                  }
                   // Every tile on the wall but the one in the middle of it, which
                   // has its own cell naming it, and the one gone fullscreen.
                   position={position}
@@ -302,12 +317,6 @@ export function GridDisplay({
           </div>
         </div>
       )}
-      {/* Cells the tiles do not fill; the first one holds the clock. */}
-      {focus?.spare.map((rect, n) => (
-        <div key={`spare-${n}`} className={glide} style={rectStyle(rect)}>
-          {n === 0 && <WallClock />}
-        </div>
-      ))}
     </DndContext>
   );
 }

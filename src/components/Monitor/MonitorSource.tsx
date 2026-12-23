@@ -32,6 +32,8 @@ type Props = {
   /** Clicking the picture picks the screen, as its number key would. */
   onSelect?: () => void;
   onChangeClick?: () => void;
+  /** Whether what the tile shows cannot be changed: the clock. */
+  fixed?: boolean;
   isBeingEdited?: boolean;
   isMarkedForSwap?: boolean;
   fullscreen?: boolean;
@@ -80,6 +82,7 @@ export function MonitorSource({
   activeSignal,
   onSelect,
   onChangeClick,
+  fixed,
   isBeingEdited,
   isMarkedForSwap,
   fullscreen,
@@ -308,7 +311,7 @@ export function MonitorSource({
           <div className="absolute top-[1%] right-1 z-[2] flex justify-end">
             {/* A phone has no room across a tile a third of its width, and
                 the badge to the left already selects. */}
-            {isEditing && !isMobile && (
+            {isEditing && !isMobile && !fixed && (
               // One pill, sized and coloured like the number badge across
               // the tile from it, so the two overlays read as a pair rather
               // than as chrome dropped on top of the picture.

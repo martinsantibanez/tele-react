@@ -8,7 +8,7 @@ export const relojesSources: SourcesMap = {
   [CLOCK_SOURCE_SLUG]: {
     slug: CLOCK_SOURCE_SLUG,
     name: 'Reloj',
-    titleIcons: [<BsClockFill key="clock" />],
+    titleIcons: [<BsClockFill key="clock" className="text-gray-400" />],
     component: () => <WallClock />
   }
 };

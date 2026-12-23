@@ -8,7 +8,7 @@ import {
 } from '../types/Monitor';
 import type { SavedScreen } from './useSavedScreens';
 
-/** What a computer starts on: the six channels of the default grid, 3 × 2. */
+/** What a computer starts on: five channels, a 3 × 2 with the clock. */
 export const defaultScreen: ScreenType = {
   config: gridConfig(3, defaultGrid.length),
   sources: defaultGrid
@@ -21,9 +21,9 @@ export const defaultScreen: ScreenType = {
  */
 export const MOBILE_GRID_SIZE: GridSize = 1;
 export const MOBILE_SOURCE_COUNT = 3;
-/** A phone on its side has the width for twice as many — the whole default grid. */
+/** A phone on its side has the width for the whole default grid. */
 export const MOBILE_LANDSCAPE_SOURCE_COUNT = defaultGrid.length;
-/** Three across, two down — the six landscape tiles as a square-ish block. */
+/** Three across, two down — five channels and the clock, a square-ish block. */
 export const MOBILE_LANDSCAPE_GRID_COLUMNS = 3;
 
 export const mobileDisplayConfig: DisplayConfig = {

@@ -67,7 +67,13 @@ import { ControlBar } from './ControlBar';
 import { screenLabel } from './SavedScreensBar';
 import { OnSwitchCb, PICKER_WIDTH } from './MonitorSource';
 import { FOCUS_MIN_TILES } from './focusWall';
-import { fillSlots, slotCount } from './screenSlots';
+import {
+  fillSlots,
+  isClock,
+  slotCount,
+  visibleSources,
+  withClock
+} from './screenSlots';
 import { Screen } from './Screen';
 import { ShortcutsHelp } from './ShortcutsHelp';
 
@@ -143,7 +149,8 @@ export const Monitor = () => {
     count: displayConfig.grid.count ?? 0,
     frozen: isZappingTopMode && isFullscreen
   });
-  const liveNodes = isYoutubeMode ? youtubeNodes : zappingTopNodes;
+  const liveChannels = isYoutubeMode ? youtubeNodes : zappingTopNodes;
+  const liveNodes = useMemo(() => withClock(liveChannels), [liveChannels]);
 
   // A live tile is followed by its channel, not its place: the feed can move
   // it while it is selected.
@@ -164,7 +171,22 @@ export const Monitor = () => {
     setEditingSourceIdx(liveFocusIdx);
   }, [isLiveMode, liveFocusIdx, setEditingSourceIdx]);
 
-  const activeSources = isLiveMode ? liveNodes : selectedSources;
+  const isZappingMode = displayConfig.mode === DisplayMode.Zapping;
+
+  // What is on the monitor: the screen's channels, or the live ones, and the
+  // clock after them. The zapping display is one channel, with no wall to it.
+  const activeSources = useMemo(() => {
+    if (isLiveMode) return liveNodes;
+    if (isZappingMode) return selectedSources;
+    return withClock(visibleSources(displayConfig, selectedSources));
+  }, [isLiveMode, isZappingMode, liveNodes, displayConfig, selectedSources]);
+
+  // The clock's place is past the screen's own channels, or that of one kept
+  // out of sight: nothing that changes a channel may go by it.
+  const clockIdx = isClock(activeSources[activeSources.length - 1])
+    ? activeSources.length - 1
+    : undefined;
+  const isClockSelected = editingSourceIdx === clockIdx;
 
   const screen: ScreenType = useMemo(
     () => ({
@@ -178,9 +200,7 @@ export const Monitor = () => {
 
   const isGrid = displayConfig.mode === DisplayMode.Grid;
 
-  const isZappingMode = displayConfig.mode === DisplayMode.Zapping;
-
-  const visibleScreenCount = slotCount(displayConfig, activeSources);
+  const visibleScreenCount = isZappingMode ? 1 : activeSources.length;
 
   // Tiles that keep their place and number but are not on the wall: the
   // live-only ones off air, and regular channels kept past the grid's end. Not
@@ -237,13 +257,19 @@ export const Monitor = () => {
   }, [isMobile, isGrid, gridColumns, visibleScreenCount, hidden]);
 
   const selectedSourceSlug = useMemo(
-    () => selectedSources[editingSourceIdx]?.sourceSlug,
-    [editingSourceIdx, selectedSources]
+    () =>
+      isClockSelected
+        ? undefined
+        : selectedSources[editingSourceIdx]?.sourceSlug,
+    [isClockSelected, editingSourceIdx, selectedSources]
   );
 
   const selectedSignal = useMemo(
-    () => selectedSources[editingSourceIdx]?.activeSignal,
-    [editingSourceIdx, selectedSources]
+    () =>
+      isClockSelected
+        ? undefined
+        : selectedSources[editingSourceIdx]?.activeSignal,
+    [isClockSelected, editingSourceIdx, selectedSources]
   );
 
   const selectedTileHidden = isHiddenTile(editingSourceIdx);
@@ -265,10 +291,23 @@ export const Monitor = () => {
     if (!isEditing) setLiveOnlyView(view => (view === 'all' ? 'live' : view));
   }, [isEditing, setLiveOnlyView]);
 
+  // The wall changing under the selection must not drop it on the clock, which
+  // plays nothing: it goes to the last channel instead, unless it was on the
+  // clock already.
+  const wasClockSelected = useRef(false);
   useEffect(() => {
     if (!visibleScreenCount) return;
-    setEditingSourceIdx(current => Math.min(current, visibleScreenCount - 1));
-  }, [visibleScreenCount, setEditingSourceIdx]);
+    const keepClock = wasClockSelected.current;
+    setEditingSourceIdx(current => {
+      const last = visibleScreenCount - 1;
+      if (current < last) return current;
+      return clockIdx === undefined || keepClock ? last : Math.max(last - 1, 0);
+    });
+  }, [visibleScreenCount, clockIdx, activeScreenIndex, setEditingSourceIdx]);
+  // After the effect above, which asks how it was before the change.
+  useEffect(() => {
+    wasClockSelected.current = isClockSelected;
+  });
 
   // A phone and a TV both open on the picture: the picker would take most of
   // the one, and on the other OK is how it is reached anyway.
@@ -362,6 +401,7 @@ export const Monitor = () => {
   };
 
   const handleSourceChange = (source: SourceType) => {
+    if (isClockSelected) return;
     setSelectedSources(current => {
       if (!current) return current;
       // Topped up to reach the tile on a copy: the stored list is state, and
@@ -383,6 +423,7 @@ export const Monitor = () => {
   };
 
   const handleSignalChange = (activeSignal: string) => {
+    if (isClockSelected) return;
     setSelectedSources(sources => {
       if (!sources) return sources;
       return sources.map((src, idx) =>
@@ -391,8 +432,9 @@ export const Monitor = () => {
     });
   };
 
-  const revealScreenSource = (idx: number) =>
-    revealSource(selectedSources[idx]?.sourceSlug);
+  const revealScreenSource = (idx: number) => {
+    if (idx !== clockIdx) revealSource(selectedSources[idx]?.sourceSlug);
+  };
 
   const handleSourceEdit = (newIdx: number) => {
     setEditingSourceIdx(newIdx);
@@ -501,6 +543,8 @@ export const Monitor = () => {
   // and fullscreen and the live walls have no order of the viewer's own.
   const canMoveTiles = isGrid && !isLiveMode && !isFullscreen && !focusActive;
   const canMoveTile = (from: number, to: number) =>
+    from !== clockIdx &&
+    to !== clockIdx &&
     from < gridCount === to < gridCount;
 
   /**
@@ -564,7 +608,7 @@ export const Monitor = () => {
     };
   }, []);
 
-  const canSwap = !isLiveMode && !isFullscreen;
+  const canSwap = !isLiveMode && !isFullscreen && !isClockSelected;
 
   /** Marks the selected screen, or swaps it with the one already marked. */
   const swapStep = () => {
@@ -618,6 +662,7 @@ export const Monitor = () => {
       isLiveMode,
       liveNodes,
       selectedSources,
+      clockIdx,
       revealSource
     ]
   );
@@ -628,6 +673,7 @@ export const Monitor = () => {
     liveNodes,
     editingSourceIdx,
     selectedSources,
+    clockIdx,
     revealSource
   ]);
   useHotkeys(
@@ -654,6 +700,7 @@ export const Monitor = () => {
       isEditing,
       editingSourceIdx,
       selectedSources,
+      clockIdx,
       revealSource
     ]
   );

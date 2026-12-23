@@ -82,7 +82,8 @@ const channelsOf = (sources: SourceNode[]) =>
  * side — come back as the grid with as many screens: two side by side are
  * still that, the five and six way ones a 3 × 2. The big screen is what the
  * focus wall is for now. The layout they carried goes, so what is stored is
- * what is drawn. The old clock becomes the app's own.
+ * what is drawn. A clock stored as a channel, the old one or the app's own, goes too,
+ * and its place in the grid with it: every wall ends in one now.
  */
 const migrateScreen = ({ config, sources = [] }: StoredScreen): ScreenType => {
   if (
@@ -91,14 +92,30 @@ const migrateScreen = ({ config, sources = [] }: StoredScreen): ScreenType => {
   )
     return defaultScreen;
   const { layout, ...rest } = config;
-  const nodes = sources.map(node =>
-    node.sourceSlug === RETIRED_CLOCK_SLUG
-      ? { ...node, sourceSlug: CLOCK_SOURCE_SLUG }
-      : node
-  );
-  if (rest.mode !== 'Layout')
-    return { config: rest as DisplayConfig, sources: nodes };
-  const slots = layout?.length ?? 0;
+  const isStoredClock = (node: SourceNode) =>
+    node.sourceSlug === RETIRED_CLOCK_SLUG ||
+    node.sourceSlug === CLOCK_SOURCE_SLUG;
+  const nodes = sources.filter(node => !isStoredClock(node));
+  /** `count` less the clocks among its slots, though never down to none. */
+  const withoutClocks = (count: number) =>
+    Math.max(
+      Math.min(count, 1),
+      count - sources.slice(0, count).filter(isStoredClock).length
+    );
+  if (rest.mode !== 'Layout') {
+    const { grid } = rest;
+    return {
+      config: {
+        ...rest,
+        grid:
+          grid.count === undefined
+            ? grid
+            : { ...grid, count: withoutClocks(grid.count) }
+      } as DisplayConfig,
+      sources: nodes
+    };
+  }
+  const slots = withoutClocks(layout?.length ?? 0);
   const fit =
     possibleLayouts.find(option => (option.config.grid.count ?? 0) >= slots) ??
     possibleLayouts[possibleLayouts.length - 1];

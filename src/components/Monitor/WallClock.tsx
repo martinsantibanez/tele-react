@@ -24,9 +24,9 @@ const readClock = () => {
 };
 
 /**
- * The time, for a cell of the wall with no tile in it and as a channel of its
- * own (see `relojesSources`). Sized to the cell, so it reads the same in a
- * small grid and a big one. Empty on the server, whose
+ * The time, as the tile that closes every wall (see `withClock`). Sized to the
+ * cell, by whichever of its sides is the tighter, so it reads the same as a
+ * preview, enlarged, and across a whole row. Empty on the server, whose
  * time need not match the browser's.
  */
 export function WallClock() {
@@ -41,13 +41,13 @@ export function WallClock() {
         <>
           <span
             className="leading-none font-semibold tabular-nums"
-            style={{ fontSize: '34cqh' }}
+            style={{ fontSize: 'min(34cqh, 30cqw)' }}
           >
             {time}
           </span>
           <span
             className="mt-[4cqh] text-white/60"
-            style={{ fontSize: '10cqh' }}
+            style={{ fontSize: 'min(10cqh, 6cqw)' }}
           >
             {date}
           </span>

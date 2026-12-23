@@ -1,10 +1,10 @@
 import { TileRect } from './parkedWall';
 
 /**
- * The fewest tiles the focus wall is laid out for. With two there is one
- * preview, and the wall would be mostly empty cells.
+ * The fewest tiles the focus wall is laid out for, the clock included. Two
+ * channels are better off side by side, with the clock under them.
  */
-export const FOCUS_MIN_TILES = 3;
+export const FOCUS_MIN_TILES = 4;
 
 /**
  * The fewest tiles the previews go two cells deep for, when that is turned on.
@@ -27,16 +27,15 @@ export const FOCUS_TWO_DEEP_MIN_TILES = 10;
  *
  * Every tile keeps its cell whichever one is enlarged — the enlarged one's is
  * left to mark where it went (`home`) — so bringing another in only moves
- * the two of them, and a preview is always found where it was. Cells the
- * tiles do not fill, bottom right, are left free (`spare`).
+ * the two of them, and a preview is always found where it was. The last tile,
+ * the clock, is no picture and need not be 16:9: its cell runs on over the
+ * ones left at the end of the bottom row, so the wall has no holes.
  */
 export const focusWallRects = (
   screens: number[],
   focused: number,
   twoDeep = false
-):
-  | { rects: Map<number, TileRect>; home: TileRect; spare: TileRect[] }
-  | undefined => {
+): { rects: Map<number, TileRect>; home: TileRect } | undefined => {
   const at = screens.indexOf(focused);
   const count = screens.length;
   if (count < FOCUS_MIN_TILES || at < 0) return undefined;
@@ -58,8 +57,13 @@ export const focusWallRects = (
           height: cell
         });
 
+  // There are always fewer cells left over than a row holds, so the last tile
+  // is on the bottom row.
+  const last = slots[count - 1];
+  slots[count - 1] = { ...last, width: 100 - last.left };
+
   const rects = new Map<number, TileRect>();
   screens.forEach((idx, n) => rects.set(idx, slots[n]));
   rects.set(focused, { left: 0, top: 0, width: big, height: big });
-  return { rects, home: slots[at], spare: slots.slice(count) };
+  return { rects, home: slots[at] };
 };

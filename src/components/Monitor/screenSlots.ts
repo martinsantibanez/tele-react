@@ -1,4 +1,5 @@
 import { PLACEHOLDER_SOURCE_SLUG } from '../../sources/placeholder';
+import { CLOCK_SOURCE_SLUG } from '../../sources/relojes';
 import { DisplayConfig, DisplayMode, SourceNode } from '../../types/Monitor';
 import { uuid } from '../../utils/uuid';
 
@@ -50,6 +51,30 @@ export const isPastGrid = (
 /** The channels a screen shows: the ones past its slots are kept, unseen. */
 export const visibleSources = (config: DisplayConfig, sources: SourceNode[]) =>
   sources.slice(0, slotCount(config, sources));
+
+/**
+ * The clock that closes every wall. It is not one of a screen's channels: it
+ * is never stored nor counted, only added after the last tile when a wall is
+ * drawn, so it is always there and always last.
+ */
+const CLOCK_NODE: SourceNode = {
+  sourceSlug: CLOCK_SOURCE_SLUG,
+  uuid: 'wall-clock'
+};
+
+export const isClock = (node?: SourceNode) =>
+  node?.sourceSlug === CLOCK_SOURCE_SLUG;
+
+/** A wall's tiles with the clock after them. A wall of nothing has no clock. */
+export const withClock = (tiles: SourceNode[]): SourceNode[] =>
+  tiles.length ? [...tiles, CLOCK_NODE] : tiles;
+
+/**
+ * The grid columns the clock takes as the last of `count` tiles: its own and
+ * whatever its row has left, so there is never a hole after it.
+ */
+export const clockColumns = (count: number, cols: number) =>
+  `${((count - 1) % cols) + 1} / -1`;
 
 /**
  * Tops a screen up with empty slots until it fills `count`. It never takes

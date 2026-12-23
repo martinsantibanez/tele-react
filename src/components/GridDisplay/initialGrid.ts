@@ -1,6 +1,6 @@
-import { CLOCK_SOURCE_SLUG } from '../../sources/relojes';
 import { SourceNode } from '../../types/Monitor';
 
+/** The clock closes every wall on its own (see `withClock`): not one of these. */
 export const defaultGrid: SourceNode[] = [
   {
     sourceSlug: 'custom_24-horas',
@@ -42,9 +42,5 @@ export const defaultGrid: SourceNode[] = [
       ]
     },
     activeSignal: 'm3u8'
-  },
-  {
-    sourceSlug: CLOCK_SOURCE_SLUG,
-    uuid: '75749ac2-129d-4b14-9f77-492593ba1fc4'
   }
 ];

@@ -6,10 +6,10 @@ import { useIsMobile } from '../../hooks/useViewport';
 import { SourceType } from '../../sources';
 import { ChannelReel } from './ChannelReel';
 import { MonitorSource, OnSwitchCb } from './MonitorSource';
-import { visibleSources } from './screenSlots';
 import { DisplayMode, ScreenType } from '../../types/Monitor';
 
 type Props = {
+  /** Its sources are the tiles to draw, the clock among them. */
   screen: ScreenType;
   /** Picking a screen by clicking it, the way its number key would. */
   onSelect?: (idx: number) => void;
@@ -124,6 +124,7 @@ export function Screen({
       >
         <GridDisplay
           sources={sources}
+          columns={cols}
           onSelect={onSelect}
           onEdit={onEdit}
           editingSourceIdx={editingSourceIdx}
@@ -137,7 +138,7 @@ export function Screen({
   }
   if (config.mode === DisplayMode.Grid) {
     const cols = gridColumns || config.grid.size;
-    const shown = visibleSources(config, sources ?? []);
+    const shown = sources ?? [];
     // A live-only tile off air is not drawn, and takes its row with it, unless
     // it is being shown to be managed — nor any of them while they are hidden.
     // Nor are the regular channels kept past the grid's end, between it and
@@ -155,6 +156,7 @@ export function Screen({
       >
         <GridDisplay
           sources={shown}
+          columns={cols}
           onSelect={onSelect}
           onEdit={onEdit}
           editingSourceIdx={editingSourceIdx}

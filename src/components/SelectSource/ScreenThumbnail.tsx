@@ -6,7 +6,12 @@ import { hiddenTiles, useOffAir } from '../../hooks/useOffAir';
 import { useResolveSource } from '../../hooks/useSourceCatalog';
 import { SourceType } from '../../sources';
 import { DisplayMode, ScreenType, SourceNode } from '../../types/Monitor';
-import { visibleSources } from '../Monitor/screenSlots';
+import {
+  clockColumns,
+  isClock,
+  visibleSources,
+  withClock
+} from '../Monitor/screenSlots';
 import { gridColumnsFor } from './layoutOptions';
 import { SourceImage } from '../SourceImage';
 
@@ -36,7 +41,7 @@ export function ScreenThumbnail({
 
   // As the wall itself is drawn: a live extra on air shows up here too, and
   // widens the grid the way it does there — unless they are all hidden.
-  const shown = visibleSources(config, sources);
+  const shown = withClock(visibleSources(config, sources));
   const hidden = hiddenTiles(
     config,
     shown,
@@ -121,7 +126,17 @@ function GridPreview({
       }}
     >
       {sources.map((node, idx) => (
-        <Slot key={idx} source={resolve(node)} />
+        <div
+          key={idx}
+          className="min-h-0 min-w-0"
+          style={
+            isClock(node)
+              ? { gridColumn: clockColumns(sources.length, size) }
+              : undefined
+          }
+        >
+          <Slot source={resolve(node)} />
+        </div>
       ))}
     </div>
   );
