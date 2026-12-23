@@ -153,8 +153,14 @@ function connectHost() {
     onHostEvent(message);
   });
   // The app closes the socket when it quits or unloads the plugin; there is
-  // nothing left to do then.
-  host.addEventListener('close', () => process.exit(0));
+  // nothing left to do then. Say so: the bridge goes with it, and a page that
+  // stops connecting is otherwise left with a log that just goes quiet.
+  host.addEventListener('close', event => {
+    log(
+      `Stream Deck connection closed (code ${event.code}${event.reason ? `, ${event.reason}` : ''}): exiting`
+    );
+    process.exit(0);
+  });
   host.addEventListener('error', error =>
     log('Stream Deck connection failed:', error.message ?? error)
   );
@@ -909,5 +915,17 @@ server.on('error', error => log('browser bridge failed:', error.message));
 server.listen(BRIDGE_PORT, '127.0.0.1', () =>
   log(`browser bridge on http://127.0.0.1:${BRIDGE_PORT}`)
 );
+
+// Whatever ends the plugin, leave a line in its log saying what.
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  process.on(signal, () => {
+    log(`got ${signal}: exiting`);
+    process.exit(0);
+  });
+}
+process.on('uncaughtException', error => {
+  log('crashed:', error?.stack ?? error);
+  process.exit(1);
+});
 
 connectHost();
